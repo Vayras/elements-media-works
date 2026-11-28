@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { workPosts } from "../data/work.js";
 import reels from "../data/reels.json";
+import { useInView, useMediaQuery } from "../hooks/useViewport.js";
 
 const INSTAGRAM_URL = "https://www.instagram.com/elementsmediaworks/";
 
@@ -18,25 +19,35 @@ const matches = (filter, post) =>
   filter === "all" || post.format === filter || (filter === "elchemy" && post.tag === "Brand Elchemy");
 
 /* Posts pulled in by the Instagram workflow (reels.json) join the wall as reels. */
-const feedPosts = reels.map((reel) => ({
-  id: reel.id,
-  format: "reel",
-  ratio: "9 / 16",
-  title: reel.caption ? reel.caption.split("\n")[0].slice(0, 60) : "Instagram reel",
-  tag: "Reels",
-  date: "",
-  href: reel.permalink,
-  image: reel.thumbnail,
-}));
+const feedPosts = Array.isArray(reels)
+  ? reels
+      .filter((reel) => reel && reel.id && reel.permalink && reel.thumbnail)
+      .map((reel) => ({
+        id: reel.id,
+        format: "reel",
+        ratio: "9 / 16",
+        title: reel.caption ? reel.caption.split("\n")[0].slice(0, 60) : "Instagram reel",
+        tag: "Reels",
+        date: "",
+        href: reel.permalink,
+        image: reel.thumbnail,
+      }))
+  : [];
 
 const allPosts = [...workPosts, ...feedPosts].map((post, index) => ({
   ...post,
   number: String(index + 1).padStart(2, "0"),
 }));
 
+const FILTER_COUNTS = Object.fromEntries(
+  FILTERS.map((option) => [option.value, allPosts.filter((post) => matches(option.value, post)).length])
+);
+
 const heightOf = (ratio) => {
-  const [w, h] = ratio.split("/").map((part) => Number(part.trim()));
-  return h / w;
+  const [w, h] = String(ratio || "4 / 5")
+    .split("/")
+    .map((part) => Number(part.trim()));
+  return w > 0 && h > 0 ? h / w : 1.25;
 };
 
 /* Desktop: a still masonry wall. Each post goes into the shortest column. */
@@ -88,7 +99,8 @@ function CarouselIcon() {
 }
 
 function PostTile({ post, filter, hidden = false }) {
-  const kind = FORMAT_LABEL[post.format];
+  const [imgFailed, setImgFailed] = useState(false);
+  const kind = FORMAT_LABEL[post.format] ?? "Post";
   const dimmed = !matches(filter, post);
 
   return (
@@ -108,8 +120,20 @@ function PostTile({ post, filter, hidden = false }) {
             <span className="ds-wk-tile__sheet ds-wk-tile__sheet--front" aria-hidden="true" />
           </>
         )}
-        <span className="ds-wk-tile__media">
-          <img src={post.image} alt="" />
+        <span className={`ds-wk-tile__media${imgFailed ? " is-fallback" : ""}`}>
+          {imgFailed ? (
+            <span className="ds-wk-tile__fallback" aria-hidden="true">
+              {post.number}
+            </span>
+          ) : (
+            <img
+              src={post.image}
+              alt=""
+              decoding="async"
+              fetchPriority="low"
+              onError={() => setImgFailed(true)}
+            />
+          )}
         </span>
         {post.format !== "post" && (
           <span className={`ds-wk-tile__chip ds-wk-tile__chip--${post.format}`}>
@@ -129,10 +153,14 @@ function PostTile({ post, filter, hidden = false }) {
   );
 }
 
-function WorkSection() {
+function WorkSection({ pausedByOverlay = false }) {
   const [filter, setFilter] = useState("all");
   const [paused, setPaused] = useState(false);
-  const shown = allPosts.filter((post) => matches(filter, post)).length;
+  const isCompact = useMediaQuery("(max-width: 1080px)");
+  const driftRef = useRef(null);
+  const isDriftVisible = useInView(driftRef, "200px 0px");
+  const shown = FILTER_COUNTS[filter] ?? allPosts.length;
+  const isTrackPaused = paused || pausedByOverlay || !isDriftVisible;
 
   return (
     <section className="ds-work" id="projects" aria-labelledby="workTitle">
@@ -160,7 +188,7 @@ function WorkSection() {
                 key={option.value}
               >
                 {option.label}
-                <sup>{allPosts.filter((post) => matches(option.value, post)).length}</sup>
+                <sup>{FILTER_COUNTS[option.value]}</sup>
               </button>
             ))}
           </div>
@@ -170,46 +198,50 @@ function WorkSection() {
         </div>
       </div>
 
-      {/* Desktop: still wall */}
-      <div className="ds-wrap ds-work__wall">
-        {desktopColumns.map((column, index) => (
-          <div className="ds-work__col" key={index}>
-            {column.map((post) => (
-              <PostTile post={post} filter={filter} key={post.id} />
-            ))}
+      {isCompact ? (
+        /* Tablet and phone: drifting wall (two copies for a seamless loop) */
+        <div className="ds-work__drift" ref={driftRef}>
+          <div className={`ds-work__track${isTrackPaused ? " is-paused" : ""}`}>
+            {[0, 1].map((copy) =>
+              driftColumns.map((pair, index) => (
+                <div className="ds-work__pair" key={`${copy}-${index}`}>
+                  {pair.map((post) => (
+                    <PostTile post={post} filter={filter} hidden={copy === 1} key={post.id} />
+                  ))}
+                </div>
+              ))
+            )}
           </div>
-        ))}
-      </div>
-
-      {/* Tablet and phone: drifting wall (two copies for a seamless loop) */}
-      <div className="ds-work__drift">
-        <div className={`ds-work__track${paused ? " is-paused" : ""}`}>
-          {[0, 1].map((copy) =>
-            driftColumns.map((pair, index) => (
-              <div className="ds-work__pair" key={`${copy}-${index}`}>
-                {pair.map((post) => (
-                  <PostTile post={post} filter={filter} hidden={copy === 1} key={post.id} />
-                ))}
-              </div>
-            ))
-          )}
         </div>
-      </div>
+      ) : (
+        /* Desktop: still wall */
+        <div className="ds-wrap ds-work__wall">
+          {desktopColumns.map((column, index) => (
+            <div className="ds-work__col" key={index}>
+              {column.map((post) => (
+                <PostTile post={post} filter={filter} key={post.id} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="ds-wrap">
         <div className="ds-work__foot">
-          <span className="ds-work__count">
+          <span className="ds-work__count" aria-live="polite">
             {shown} of {allPosts.length} pieces
           </span>
           <div className="ds-work__actions">
-            <button
-              type="button"
-              className="ds-work__pause"
-              onClick={() => setPaused((value) => !value)}
-              aria-pressed={paused}
-            >
-              {paused ? "Play" : "Pause"}
-            </button>
+            {isCompact && (
+              <button
+                type="button"
+                className="ds-work__pause"
+                onClick={() => setPaused((value) => !value)}
+                aria-pressed={paused}
+              >
+                {paused ? "Play" : "Pause"}
+              </button>
+            )}
             <a className="ds-btn ds-btn--yellow" href={INSTAGRAM_URL} target="_blank" rel="noreferrer">
               Follow @elementsmediaworks
               <span className="ds-btn__arrow" aria-hidden="true">

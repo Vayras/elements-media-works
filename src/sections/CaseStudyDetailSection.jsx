@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import caseStudies from "../data/caseStudies.js";
 
 const EMAIL = "collabs@elementsmediaworks.com";
@@ -13,7 +14,7 @@ function leadStat(study) {
 }
 
 /* Chapter links scroll inside the open panel. They are buttons, not hash links,
-   because changing the hash would close the case study (it opens on :target). */
+   because changing the hash would close the case study. */
 function jumpTo(id) {
   const chapter = document.getElementById(id);
   if (!chapter) return;
@@ -58,7 +59,8 @@ function CaseStudyChapter({ study, slide, index }) {
   );
 }
 
-function CaseStudyDetailPanel({ study, index }) {
+function CaseStudyDetailPanel({ study, index, onClose }) {
+  const panelRef = useRef(null);
   const total = caseStudies.length;
   const prevIndex = (index - 1 + total) % total;
   const nextIndex = (index + 1) % total;
@@ -67,14 +69,29 @@ function CaseStudyDetailPanel({ study, index }) {
   const titleId = `${study.id}-title`;
   const lead = leadStat(study);
 
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    panel.scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  }, [study.id]);
+
   return (
-    <article className="ds-case" id={study.id} aria-labelledby={titleId} tabIndex={-1}>
+    <article
+      ref={panelRef}
+      className="ds-case is-open"
+      id={study.id}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+    >
       <div className="ds-case__bar">
         <div className="ds-wrap ds-case__bar-inner">
-          <a className="ds-link ds-case__back" href="#case-studies">
+          <a className="ds-link ds-case__back" href="#case-studies" onClick={onClose}>
             ← All case studies
           </a>
-          <a className="ds-case__close" href="#case-studies" aria-label="Close case study">
+          <a className="ds-case__close" href="#case-studies" aria-label="Close case study" onClick={onClose}>
             <span className="ds-case__close-text">Close</span>
             <span aria-hidden="true">✕</span>
           </a>
@@ -170,14 +187,12 @@ function CaseStudyDetailPanel({ study, index }) {
   );
 }
 
-function CaseStudyDetailSection() {
-  return (
-    <>
-      {caseStudies.map((study, index) => (
-        <CaseStudyDetailPanel study={study} index={index} key={study.id} />
-      ))}
-    </>
-  );
+function CaseStudyDetailSection({ activeCaseId, onClose }) {
+  if (!activeCaseId) return null;
+  const index = caseStudies.findIndex((study) => study.id === activeCaseId);
+  if (index === -1) return null;
+
+  return <CaseStudyDetailPanel study={caseStudies[index]} index={index} onClose={onClose} />;
 }
 
 export default CaseStudyDetailSection;

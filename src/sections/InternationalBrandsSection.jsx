@@ -1,9 +1,16 @@
+import { useRef } from "react";
 import { launchBrands, partnerBrands } from "../data/brands.js";
+import { useInView } from "../hooks/useViewport.js";
 
-function LogoMarquee({ logos, direction = "left", duration, label, tone }) {
+function LogoMarquee({ logos, direction = "left", duration, label, tone, paused }) {
+  const containerRef = useRef(null);
+  const isVisible = useInView(containerRef, "200px 0px");
+  const isPaused = paused || !isVisible;
+
   return (
     <div
-      className={`ds-marquee ds-marquee--${direction} ds-marquee--${tone}`}
+      ref={containerRef}
+      className={`ds-marquee ds-marquee--${direction} ds-marquee--${tone}${isPaused ? " is-paused" : ""}`}
       style={{ "--ds-marquee-duration": `${duration}s` }}
     >
       <div className="ds-marquee__track">
@@ -20,7 +27,12 @@ function LogoMarquee({ logos, direction = "left", duration, label, tone }) {
                   className={logo.isWhite ? "is-white" : undefined}
                   src={logo.src}
                   alt={copy === 0 ? logo.name : ""}
-                  style={{ "--logo-k": (1 / Math.sqrt(logo.ratio || 1)).toFixed(3) }}
+                  decoding="async"
+                  fetchPriority="low"
+                  style={{
+                    "--logo-k": (1 / Math.sqrt(logo.ratio || 1)).toFixed(3),
+                    aspectRatio: logo.ratio || undefined,
+                  }}
                 />
               </li>
             ))}
@@ -31,7 +43,7 @@ function LogoMarquee({ logos, direction = "left", duration, label, tone }) {
   );
 }
 
-function InternationalBrandsSection() {
+function InternationalBrandsSection({ paused = false }) {
   return (
     <section className="ds-clients" id="international-brands" aria-labelledby="clientsTitle">
       <div className="ds-wrap ds-grid ds-clients__head">
@@ -52,13 +64,27 @@ function InternationalBrandsSection() {
       <div className="ds-wrap ds-clients__row-head">
         <h3>Global launches</h3>
       </div>
-      <LogoMarquee logos={launchBrands} direction="left" duration={60} label="International brands launched in India" tone="light" />
+      <LogoMarquee
+        logos={launchBrands}
+        direction="left"
+        duration={60}
+        label="International brands launched in India"
+        tone="light"
+        paused={paused}
+      />
 
       <div className="ds-clients__band">
         <div className="ds-wrap ds-clients__row-head ds-clients__row-head--dark">
           <h3>And won the trust of many…</h3>
         </div>
-        <LogoMarquee logos={partnerBrands} direction="right" duration={220} label="Brands we have worked with" tone="dark" />
+        <LogoMarquee
+          logos={partnerBrands}
+          direction="right"
+          duration={220}
+          label="Brands we have worked with"
+          tone="dark"
+          paused={paused}
+        />
       </div>
     </section>
   );

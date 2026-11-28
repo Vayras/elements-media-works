@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { asset } from "../asset";
+import { useMediaQuery } from "../hooks/useViewport.js";
 import Logo from "./Logo";
 
 export const CONTACT_EMAIL = "collabs@elementsmediaworks.com";
@@ -17,10 +18,29 @@ const navLinks = [
 
 function MenuPanel({ isOpen, onClose }) {
   const closeRef = useRef(null);
+  const videoRef = useRef(null);
+  const isMobile = useMediaQuery("(max-width: 860px)");
+  const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   useEffect(() => {
-    if (isOpen) closeRef.current?.focus();
+    if (isOpen) {
+      closeRef.current?.focus({ preventScroll: true });
+    }
   }, [isOpen]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (isOpen && !prefersReducedMotion) {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
+    } else {
+      video.pause();
+    }
+  }, [isOpen, prefersReducedMotion]);
 
   return (
     <nav
@@ -28,16 +48,17 @@ function MenuPanel({ isOpen, onClose }) {
       id="menuPanel"
       aria-label="Menu"
       aria-hidden={!isOpen}
+      inert={!isOpen}
       onClick={(event) => {
         if (event.target.closest("a")) onClose();
       }}
     >
       <div className="ds-menu__bar">
         <div className="ds-wrap">
-          <a className="ds-menu__brand" href="#top" aria-label="EMW, Elements Media Works home" tabIndex={isOpen ? 0 : -1}>
+          <a className="ds-menu__brand" href="#top" aria-label="EMW, Elements Media Works home">
             <Logo />
           </a>
-          <button className="ds-menu__close" type="button" onClick={onClose} ref={closeRef} tabIndex={isOpen ? 0 : -1}>
+          <button className="ds-menu__close" type="button" onClick={onClose} ref={closeRef}>
             Close
             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M4 4l12 12M16 4L4 16" />
@@ -50,7 +71,7 @@ function MenuPanel({ isOpen, onClose }) {
         <ol className="ds-menu__links">
           {navLinks.map((link, index) => (
             <li key={link.label} style={{ "--i": index }}>
-              <a href={link.href} tabIndex={isOpen ? 0 : -1}>
+              <a href={link.href}>
                 <span className="ds-menu__num">{String(index + 1).padStart(2, "0")}</span>
                 <span className="ds-menu__word">{link.label}</span>
               </a>
@@ -59,13 +80,26 @@ function MenuPanel({ isOpen, onClose }) {
         </ol>
 
         <aside className="ds-menu__aside">
-          <a className="ds-btn ds-btn--navy" href={`mailto:${CONTACT_EMAIL}?subject=Let%E2%80%99s%20collab`} tabIndex={isOpen ? 0 : -1}>
+          <a className="ds-btn ds-btn--navy" href={`mailto:${CONTACT_EMAIL}?subject=Let%E2%80%99s%20collab`}>
             Let’s collab<span className="ds-btn__arrow" aria-hidden="true">→</span>
           </a>
-          <img className="ds-menu__reel" src={asset("assets/images/contacto.gif")} alt="" />
+          {!isMobile && (
+            <video
+              ref={videoRef}
+              className="ds-menu__reel"
+              loop
+              muted
+              playsInline
+              preload={isOpen ? "auto" : "metadata"}
+              poster={asset("assets/images/contacto-poster.webp")}
+              aria-hidden="true"
+            >
+              <source src={asset("assets/images/contacto.mp4")} type="video/mp4" />
+            </video>
+          )}
           <div className="ds-menu__info">
             <span className="ds-caps">Email</span>
-            <a className="ds-link" href={`mailto:${CONTACT_EMAIL}`} tabIndex={isOpen ? 0 : -1}>{CONTACT_EMAIL}</a>
+            <a className="ds-link" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
           </div>
           <div className="ds-menu__info">
             <span className="ds-caps">Visit</span>
@@ -79,9 +113,9 @@ function MenuPanel({ isOpen, onClose }) {
           </div>
           <div className="ds-menu__info">
             <span className="ds-caps">Talk</span>
-            <a className="ds-link" href="tel:+919820691905" tabIndex={isOpen ? 0 : -1}>+91 98206 91905</a>
-            <a className="ds-link" href="tel:+919867349147" tabIndex={isOpen ? 0 : -1}>+91 98673 49147</a>
-            <a className="ds-link" href="https://www.instagram.com/elementsmediaworks/" target="_blank" rel="noreferrer" tabIndex={isOpen ? 0 : -1}>
+            <a className="ds-link" href="tel:+919820691905">+91 98206 91905</a>
+            <a className="ds-link" href="tel:+919867349147">+91 98673 49147</a>
+            <a className="ds-link" href="https://www.instagram.com/elementsmediaworks/" target="_blank" rel="noreferrer">
               Instagram ↗
             </a>
           </div>

@@ -10,9 +10,9 @@ const exploreLinks = [
   { href: "#case-studies", label: "Case Studies" },
 ];
 
-function FooterSection() {
+function FooterSection({ inert = false }) {
   return (
-    <footer className="ds-footer">
+    <footer className="ds-footer" inert={inert}>
       <div className="ds-wrap">
         <div className="ds-grid ds-footer__grid">
           <div className="ds-footer__brand">

@@ -10,7 +10,10 @@ function CaseStudiesSection() {
   const pick = (index) => {
     setSelected(index);
     const feature = featureRef.current;
-    if (feature && feature.getBoundingClientRect().top < 0) {
+    if (!feature) return;
+    const header = document.querySelector(".ds-header");
+    const headerHeight = header ? header.getBoundingClientRect().height : 72;
+    if (feature.getBoundingClientRect().top < headerHeight) {
       feature.scrollIntoView({ block: "start" });
     }
   };
@@ -43,6 +46,7 @@ function CaseStudiesSection() {
                 <article
                   className={`ds-cases__feature${isActive ? " is-active" : ""}`}
                   aria-hidden={!isActive}
+                  inert={!isActive}
                   key={item.id}
                 >
                   <div className="ds-cases__feature-top">
@@ -59,7 +63,7 @@ function CaseStudiesSection() {
                       <strong>{item.stat}</strong>
                       <span>{item.statLabel}</span>
                     </div>
-                    <a className="ds-btn ds-btn--navy" href={`#${item.id}`} tabIndex={isActive ? undefined : -1}>
+                    <a className="ds-btn ds-btn--navy" href={`#${item.id}`}>
                       Read the case study
                       <span className="ds-btn__arrow" aria-hidden="true">
                         →
